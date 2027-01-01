@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<meta name="robots" content="noindex,nofollow">
+<title>SightlineC9 synthetic demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1116;color:#eef2f6;font:16px/1.5 system-ui,sans-serif}
+header,main{max-width:1200px;margin:auto;padding:20px}header{padding-bottom:8px}h1{margin:0;font-size:30px}h2{font-size:21px;margin:0 0 12px}h3{font-size:17px;margin:0 0 8px}
+p{margin:6px 0}.muted{color:#aab4c2;font-size:14px}.controls{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4c2}select,button{background:#1a202a;color:#eef2f6;border:1px solid #394454;border-radius:6px;padding:9px 12px;font:inherit}
+button{cursor:pointer}.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}.stage{position:relative;align-self:start;background:#171c24;border-radius:10px;overflow:hidden;aspect-ratio:1}
+.stage img{width:100%;height:100%;object-fit:fill;display:block;opacity:.8}.marker{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#f6c45326;border:2px solid #f6c453;display:flex;align-items:center;justify-content:center;padding:0}
+.marker span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#f6c453;color:#111;font-weight:700}
+.cards{display:flex;flex-direction:column;gap:12px}.card{background:#171c24;border:1px solid #293240;border-radius:10px;padding:16px}.card h3{color:#f6c453}.action{margin-top:10px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}footer{max-width:1200px;margin:auto;padding:0 20px 24px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}header,main{padding:14px}.controls label{flex:1 1 42%}}
+</style>
+</head>
+<body>
+<header><h1>SightlineC9</h1><p class="muted">Interactive demo with synthetic data. All teams, counts and positions are made up to show how the coaching briefs work. The full local app analyzes recorded matches.</p></header>
+<main>
+<section class="controls" aria-label="Filters">
+<label>Team<select id="team"></select></label>
+<label>Map<select id="map"></select></label>
+<label>Side<select id="side"><option value="defender">Defense</option><option value="attacker">Attack</option></select></label>
+<label>Round time<select id="bucket"><option value="all">All moments</option><option value="buy">Before barrier drop</option><option value="0-20">0–20s</option><option value="20-40">20–40s</option><option value="40-60">40–60s</option><option value="60+">60s+</option><option value="post-plant">After spike plant</option></select></label>
+<label>Scouting mode<select id="mode"><option value="opponent">Scout selected team</option><option value="self">Self-scout</option></select></label>
+</section>
+<div class="layout">
+<section><div class="stage" id="stage"><img id="image" alt="Map"></div><p class="muted">This chart places map callouts without drawing the actual map layout. Numbered areas match the coaching brief. Utility areas show where players cast abilities, not where the abilities landed.</p></section>
+<section><div class="tools"><h2 id="title" style="margin:0;flex:1" aria-live="polite"></h2><button id="download" type="button">Download brief</button></div><p id="context" class="muted"></p><div class="cards" id="cards" style="margin-top:12px"></div></section>
+</div>
+</main>
+<footer class="muted">Synthetic demonstration data only. Demo Team Gamma has fewer simulated rounds to show how the brief handles limited data. Suggestions are descriptive examples, not predictions.</footer>
+<script src="data.js"></script>
+<script>
+const $=id=>document.getElementById(id), teams=window.SIGHTLINE_DATA.teams;
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+let current=null;
+function fill(el,items){const old=el.value;el.replaceChildren(...items.map(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;return o;}));if(items.some(x=>x[0]===old))el.value=old;}
+function team(){return teams[Number($('team').value)];}
+function setMaps(){
+ const t=team();
+ const score=m=>Object.values(t.maps[m]).reduce((s,g)=>s+g.rounds,0);
+ const maps=Object.keys(t.maps).sort((a,b)=>score(b)-score(a));
+ $('map').replaceChildren();fill($('map'),maps.map(m=>[m,cap(m)]));
+ const self=!!t.selfScout;
+ $('mode').querySelector('[value=self]').disabled=!self;
+ if(!self)$('mode').value='opponent';
+}
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
+function render(){
+ const t=team(),map=$('map').value,side=$('side').value,mode=$('mode').value,bucket=$('bucket').value;
+ const g=t.maps[map][side],cs=g?g.views[bucket+'|'+mode]:[];
+ const title=(mode==='self'?'Self-scout: ':'Scouting brief: ')+t.name+' · '+cap(map)+' · '+(side==='attacker'?'Attack':'Defense');
+ const time=$('bucket').selectedOptions[0].textContent;
+ const context='Synthetic data · '+(g?g.rounds:0)+' simulated rounds · '+time;
+ $('title').textContent=title;$('context').textContent=context;
+ document.querySelectorAll('.marker').forEach(x=>x.remove());
+ $('image').src='maps/'+map+'.svg';$('image').alt=cap(map)+' schematic callout chart';
+ $('cards').replaceChildren();
+ cs.forEach((c,i)=>{
+  const a=el('article',null,'card');a.append(el('h3',(i+1)+'. '+c.title+' · '+c.location),el('p',c.evidence));
+  if(c.details)a.append(el('p',c.details+'.','muted'));
+  if(c.limited)a.append(el('p','Limited data','muted'));
+  a.append(el('p',(mode==='self'?'Practice: ':'Consider: ')+c.action,'action'));
+  $('cards').append(a);
+  const m=el('div',null,'marker');m.style.left=(c.u*100)+'%';m.style.top=(c.v*100)+'%';m.style.width=(c.radius*200)+'%';m.style.height=(c.radius*200)+'%';
+  m.append(el('span',String(i+1)));$('stage').append(m);
+ });
+ if(!cs.length)$('cards').append(el('p','No repeated findings are available for these filters in this demo. Try all moments, another side, or another map.','muted'));
+ $('download').disabled=!cs.length;
+ current={title,context,cs,mode};
+}
+fill($('team'),teams.map((t,i)=>[String(i),t.name]));setMaps();
+$('team').onchange=()=>{setMaps();render();};
+for(const id of ['map','side','bucket','mode'])$(id).onchange=render;
+$('download').onclick=()=>{
+ if(!current)return;
+ const lines=[current.title,current.context,''];
+ current.cs.forEach((c,i)=>lines.push((i+1)+'. '+c.title+' · '+c.location,c.evidence,c.details,(current.mode==='self'?'Practice: ':'Consider: ')+c.action,''));
+ lines.push('Synthetic demonstration data only. Utility areas are casting positions. Operator findings include successful kills only.');
+ const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='sightline-brief.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+render();
+</script>
+</body>
+</html>
