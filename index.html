@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
 <meta name="robots" content="noindex,nofollow">
 <title>SightlineC9 synthetic demo</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0e1116;color:#eef2f6;font:16px/1.5 system-ui,sans-serif}
 header,main{max-width:1200px;margin:auto;padding:20px}header{padding-bottom:8px}h1{margin:0;font-size:30px}h2{font-size:21px;margin:0 0 12px}h3{font-size:17px;margin:0 0 8px}
@@ -14,7 +15,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4c2}se
 button{cursor:pointer}.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}.stage{position:relative;align-self:start;background:#171c24;border-radius:10px;overflow:hidden;aspect-ratio:1}
 .stage img{width:100%;height:100%;object-fit:fill;display:block;opacity:.8}.marker{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#f6c45326;border:2px solid #f6c453;display:flex;align-items:center;justify-content:center;padding:0}
 .marker span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#f6c453;color:#111;font-weight:700}
-.cards{display:flex;flex-direction:column;gap:12px}.card{background:#171c24;border:1px solid #293240;border-radius:10px;padding:16px}.card h3{color:#f6c453}.action{margin-top:10px}
+@media(max-width:760px){.tools #title{flex:1 1 100%;width:100%}} .cards{display:flex;flex-direction:column;gap:12px}.card{background:#171c24;border:1px solid #293240;border-radius:10px;padding:16px}.card h3{color:#f6c453}.action{margin-top:10px}
 .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}footer{max-width:1200px;margin:auto;padding:0 20px 24px}
 @media(max-width:760px){.layout{grid-template-columns:1fr}header,main{padding:14px}.controls label{flex:1 1 42%}}
 </style>
