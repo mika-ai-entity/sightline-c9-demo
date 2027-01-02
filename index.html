@@ -24,9 +24,28 @@ button{cursor:pointer}button:disabled{opacity:.5;cursor:default}.layout{display:
 .cards{display:flex;flex-direction:column;gap:12px}.card{background:#171c24;border:1px solid #293240;border-radius:10px;padding:16px;cursor:pointer}
 .card.selected{border-color:#f6c453;box-shadow:0 0 0 1px #f6c453}.card h3{color:#f6c453}.action{margin-top:10px}
 .limited{color:#ffb86b}.show{margin-top:10px;padding:6px 10px;font-size:14px}
-.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.tools .spacer{flex:1}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.tools .spacer{flex:1}.tools h2{margin:0;flex:1;min-width:0}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #293240;margin:0 0 16px}
+.tab{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;color:#aab4c2;font-weight:600;margin-bottom:-1px}
+.tab:hover{color:#eef2f6}.tab[aria-selected=true]{color:#f6c453;border-bottom-color:#f6c453}
+.subcontrols{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:-4px 0 16px;padding:12px;background:#171c24;border:1px solid #293240;border-radius:10px}
+.subcontrols label.check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:#eef2f6;padding:9px 0}
+.check input{width:18px;height:18px;margin:0;accent-color:#f6c453}
+.lines g{pointer-events:visiblePainted}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 2px;font-size:13px;color:#cfd6df}
+.legend span.item{display:inline-flex;align-items:center;gap:6px}.legend svg{flex:none}
+.legend .badge{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f6c453;color:#111;font-weight:700;font-size:12px;border:2px solid #090b0e}
+.legend .chip{display:inline-block;width:12px;height:4px;border-radius:2px}
+.headline{font-size:17px;font-weight:600;margin:0 0 10px}.facts{margin:0 0 14px;padding-left:20px;color:#cfd6df;font-size:15px}
+.chart{margin:16px 0}.chart h3{color:#eef2f6;font-size:15px}
+.bar{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px;margin:5px 0;color:#cfd6df}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar.on{color:#f6c453;font-weight:600}
+.track{height:10px;background:#232b37;border-radius:5px;overflow:hidden}.fill{height:100%;background:#f6c453;border-radius:5px}
+.detail-note{border-left:3px solid #394454;padding-left:10px}
 footer{max-width:1200px;margin:auto;padding:0 20px 24px}
-@media(max-width:760px){.layout{grid-template-columns:1fr}header,main{padding:14px}.controls label{flex:1 1 42%}.tools h2{flex:1 1 100%!important;width:100%}}
+@media(max-width:1080px){.tools h2{flex:1 1 100%;width:100%}}
+@media(max-width:760px){.layout{grid-template-columns:1fr}header,main{padding:14px}.controls label,.subcontrols label{flex:1 1 42%;min-width:0}.controls select,.subcontrols select{width:100%;min-width:0}.tools h2{flex:1 1 100%;width:100%}}
 </style>
 </head>
 <body>
@@ -39,13 +58,21 @@ footer{max-width:1200px;margin:auto;padding:0 20px 24px}
 <label>Round time<select id="bucket"><option value="all">All moments</option><option value="buy">Before barrier drop</option><option value="0-20">0–20s</option><option value="20-40">20–40s</option><option value="40-60">40–60s</option><option value="60+">60s+</option><option value="post-plant">After spike plant</option></select></label>
 <label>Scouting mode<select id="mode"><option value="opponent">Scout selected team</option><option value="self">Self-scout</option></select></label>
 </section>
+<div class="tabs" role="tablist" aria-label="Views"><button type="button" role="tab" id="tabBrief" class="tab" aria-selected="true" aria-controls="briefPanel">Coaching Brief</button><button type="button" role="tab" id="tabDetail" class="tab" aria-selected="false" aria-controls="detailPanel" tabindex="-1">Detailed Breakdown</button></div>
+<section class="subcontrols" id="detailControls" aria-label="Breakdown controls" hidden>
+<label>Layer<select id="layer"><option value="utility">Utility casts &amp; aim</option><option value="operator">Operator presence &amp; kills</option></select></label>
+<label id="abilityWrap">Ability<select id="ability"></select></label>
+<label class="check" id="aimWrap"><input type="checkbox" id="aim" checked>Show aim arrows</label>
+</section>
 <div class="layout">
 <section><div class="stage" id="stage"><img id="image" alt="Map"><svg class="lines" id="lines" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div>
-<p class="muted" id="mapNote">Official VALORANT minimap with callout labels, shown with Defender Side Spawn at the top. Numbered badges match the coaching brief; click a badge or a card to highlight it. Thin lines run from an Operator kill position to the victim. Utility areas show where players cast abilities, not where the abilities landed.</p>
+<div class="legend" id="legend" aria-label="Map legend"></div>
+<p class="muted" id="mapNote">Official VALORANT minimap with callout labels, shown with Defender Side Spawn at the top. Numbered badges match the coaching brief; click a badge or a card to highlight it. Lines run from an Operator shooter (dot) to the victim (arrowhead). Utility areas show where players cast abilities, not where the abilities landed.</p>
 <p class="muted">Map images © Riot Games, via valorant-api.com. SightlineC9 is a non-commercial fan project and is not endorsed by Riot Games.</p></section>
-<section><div class="tools"><h2 id="title" style="margin:0;flex:1" aria-live="polite"></h2><button id="copy" type="button">Copy brief</button><button id="download" type="button">Download brief</button></div><p id="context" class="muted"></p><p id="status" class="muted" role="status" aria-live="polite"></p><div class="cards" id="cards" style="margin-top:12px"></div>
+<section id="briefPanel" role="tabpanel" aria-labelledby="tabBrief"><div class="tools"><h2 id="title" aria-live="polite"></h2><button id="copy" type="button">Copy brief</button><button id="download" type="button">Download brief</button></div><p id="context" class="muted"></p><p id="status" class="muted" role="status" aria-live="polite"></p><div class="cards" id="cards" style="margin-top:12px"></div>
 <p class="muted" id="caveat">Operator findings include successful kills only: rounds where the Operator holder died or got no kill are not shown. Before barrier drop, the brief shows Operator possession at barrier drop instead, because no kills can happen before the barrier drops.</p>
 <details class="muted"><summary>What “Limited data” means</summary><p>A finding is marked “Limited data” when its cluster has fewer than 5 observations (fewer than 8 mapped Operator kills for Operator findings), or when the team played fewer than 20 rounds on this map and side. Limited findings are shown as leads only, without a suggested counter.</p></details></section>
+<section id="detailPanel" role="tabpanel" aria-labelledby="tabDetail" hidden><h2 id="detailTitle" aria-live="polite"></h2><p class="headline" id="detailHeadline"></p><ul class="facts" id="detailFacts"></ul><div id="detailCharts"></div><p class="muted detail-note" id="detailNote"></p><p class="muted" id="detailSample"></p></section>
 </div>
 </main>
 <footer class="muted">Synthetic demonstration data only. Demo Team Gamma has fewer simulated rounds to show how the brief handles limited data. Suggestions are descriptive examples, not predictions.</footer>
@@ -54,7 +81,45 @@ footer{max-width:1200px;margin:auto;padding:0 20px 24px}
 const $=id=>document.getElementById(id), DATA=window.SIGHTLINE_DATA, teams=DATA.teams;
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-let current=null, selected=-1;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[ch]);
+const abilityLabel=s=>s?s.split('-').map(cap).join(' '):s;
+const BUCKETS=['buy','0-20','20-40','40-60','60+','post-plant'];
+const BL={buy:'before barrier','0-20':'0–20s','20-40':'20–40s','40-60':'40–60s','60+':'60s+','post-plant':'after plant'};
+const KILL_COLORS={'0-20':'#ff4655','20-40':'#ff9f43','40-60':'#f6e58d','60+':'#7bed9f','post-plant':'#70a1ff'};
+const OP_RED='#ff6b6b',CAST_DEF='#4ea1ff',CAST_ATK='#ff6b57',AIM='#f6c453',ARROW=22;
+const BRIEF_NOTE=$('mapNote').textContent;
+let current=null, selected=-1, tab='brief';
+// Arrowhead marker; the point 3/10 along the head sits on the line end, so lines are shortened by 0.7 of the head length.
+function arrowDef(id,color,size){return '<marker id="'+id+'" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="'+size+'" markerHeight="'+size+'" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="'+color+'"/></marker>';}
+// Operator kill line l=[u1,v1,u2,v2,bucket,opening,player,shooterCallout,victimCallout]: dot at the shooter, arrowhead at the victim.
+function killLine(l,color,arrowId,opacity,width){
+ const x1=l[0]*1000,y1=l[1]*1000,x2=l[2]*1000,y2=l[3]*1000,len=Math.hypot(x2-x1,y2-y1)||1;
+ const sh=Math.min(ARROW*0.7,len*0.5),ex=x2-(x2-x1)/len*sh,ey=y2-(y2-y1)/len*sh;
+ const tip='Operator kill: '+(l[7]||'Unknown')+' → '+(l[8]||'Unknown')+' · '+(l[6]||'Unknown player')+' · '+(BL[l[4]]||l[4])+(l[5]?' · opening kill':'');
+ const ln=' x1="'+x1+'" y1="'+y1+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" vector-effect="non-scaling-stroke"';
+ return '<g opacity="'+opacity+'"><title>'+esc(tip)+'</title><line'+ln+' stroke="transparent" stroke-width="12"/><line'+ln+' stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" marker-end="url(#'+arrowId+')"/><circle cx="'+x1+'" cy="'+y1+'" r="7" fill="'+color+'"/></g>';
+}
+// Opacity and width of a brief kill line given the current selection.
+function lineState(l){
+ const c=selected>=0&&current?current.cs[selected]:null;
+ if(!c)return [0.78,3];
+ if(c.kind==='operator'){const mine=(c.u!=null&&Math.hypot(l[0]-c.u,l[1]-c.v)<=c.radius)||l[7]===c.location;return mine?[0.95,3.5]:[0.14,1.5];}
+ return [0.14,1.5];
+}
+function drawBriefLines(){
+ const ls=(current?current.lines:[]).map(l=>[l,lineState(l)]).sort((a,b)=>a[1][0]-b[1][0]);
+ $('lines').innerHTML='<defs>'+arrowDef('op-arrow',OP_RED,ARROW)+'</defs>'+ls.map(([l,[o,w]])=>killLine(l,OP_RED,'op-arrow',o,w)).join('');
+}
+function setLegend(kind,side){
+ const kill=c=>'<svg width="42" height="12" viewBox="0 0 42 12" aria-hidden="true"><circle cx="4" cy="6" r="3.5" fill="'+c+'"/><line x1="4" y1="6" x2="32" y2="6" stroke="'+c+'" stroke-width="2.5"/><path d="M30,1L40,6L30,11z" fill="'+c+'"/></svg>';
+ const cast=c=>'<svg width="34" height="14" viewBox="0 0 34 14" aria-hidden="true"><line x1="7" y1="7" x2="27" y2="7" stroke="'+AIM+'" stroke-width="2"/><path d="M25,3L33,7L25,11z" fill="'+AIM+'"/><circle cx="7" cy="7" r="5.5" fill="'+c+'" stroke="#090b0e"/></svg>';
+ const item=(icon,text)=>'<span class="item">'+icon+'<span>'+text+'</span></span>';
+ let h='';
+ if(kind==='brief')h=item('<span class="badge" aria-hidden="true">1</span>','Brief finding area')+item(kill(OP_RED),'Operator kill: shooter → victim');
+ else if(kind==='utility')h=item(cast(CAST_DEF)+cast(CAST_ATK),'Utility cast (blue defense, coral attack) &amp; aim direction');
+ else h=item(kill(OP_RED),'Operator kill: shooter → victim (thicker = opening kill)')+Object.entries(KILL_COLORS).map(([b,c])=>item('<span class="chip" style="background:'+c+'"></span>',BL[b])).join('');
+ $('legend').innerHTML=h;
+}
 function fill(el,items){const old=el.value;el.replaceChildren(...items.map(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;return o;}));if(items.some(x=>x[0]===old))el.value=old;}
 function team(){return teams[Number($('team').value)];}
 function setMaps(){
@@ -72,6 +137,7 @@ function select(i){
  selected=selected===i?-1:i;
  document.querySelectorAll('.card').forEach((c,k)=>{c.classList.toggle('selected',k===selected);c.setAttribute('aria-pressed',String(k===selected));});
  document.querySelectorAll('.marker,.area').forEach(m=>m.classList.toggle('selected',Number(m.dataset.i)===selected));
+ if(tab==='brief')drawBriefLines();
 }
 // Place numbered badges so they stay inside the chart, do not cover each other and do not cover callout text.
 function layoutMarkers(cs,map){
@@ -125,8 +191,6 @@ function render(){
  $('title').textContent=title;$('context').textContent=context;$('status').textContent='';
  selected=-1;
  $('image').src='maps/'+map+'.png';$('image').alt=cap(map)+' minimap with callout labels';
- const svg=$('lines');
- svg.innerHTML=(view?view.lines:[]).map(l=>'<line x1="'+(l[0]*1000)+'" y1="'+(l[1]*1000)+'" x2="'+(l[2]*1000)+'" y2="'+(l[3]*1000)+'" stroke="#ff6b6b" stroke-opacity="0.75" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="'+(l[2]*1000)+'" cy="'+(l[3]*1000)+'" r="5" fill="#ff6b6b" fill-opacity="0.8"/>').join('');
  $('cards').replaceChildren();
  cs.forEach((c,i)=>{
   const a=el('article',null,'card');a.tabIndex=0;a.setAttribute('role','button');a.setAttribute('aria-pressed','false');
@@ -139,10 +203,88 @@ function render(){
   a.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(selected!==i)select(i);}};
   $('cards').append(a);
  });
- layoutMarkers(cs,map);
  if(!cs.length)$('cards').append(el('p','No repeated findings are available for these filters in this demo. Try all moments, another side, or another map.','muted'));
  $('download').disabled=!cs.length;$('copy').disabled=!cs.length;
- current={title,context,cs,mode,file:'sightline-'+slug(t.name.replace(/^Demo Team /,''))+'-'+map+'-'+(side==='attacker'?'attack':'defense')+'-'+slug(bucket==='all'?'all-moments':time)+(mode==='self'?'-self-scout':'')+'.md'};
+ current={title,context,cs,mode,lines:view?view.lines:[],file:'sightline-'+slug(t.name.replace(/^Demo Team /,''))+'-'+map+'-'+(side==='attacker'?'attack':'defense')+'-'+slug(bucket==='all'?'all-moments':time)+(mode==='self'?'-self-scout':'')+'.md'};
+ if(tab==='brief'){
+  drawBriefLines();layoutMarkers(cs,map);setLegend('brief');$('mapNote').textContent=BRIEF_NOTE;
+ }else renderDetail(t,map,side,mode,bucket,g,time);
+}
+// ---------- Detailed Breakdown (per-ability / per-player views of entry.explorer, as in the full local app) ----------
+function refreshAbilities(g){
+ const ab=g?g.explorer.abilities:{};
+ fill($('ability'),Object.keys(ab).sort((a,b)=>ab[b].casts-ab[a].casts).map(n=>[n,abilityLabel(n)]));
+ const util=$('layer').value==='utility';
+ $('abilityWrap').hidden=!util;$('aimWrap').hidden=!util;
+}
+function bars(title,entries,total,on){
+ const box=el('div',null,'chart');box.append(el('h3',title));
+ if(!entries.length||!total){box.append(el('p','No data for this map and side.','muted'));return box;}
+ const max=Math.max(1,...entries.map(e=>e[1]));
+ for(const [name,n,key,color] of entries){
+  const row=el('div',null,'bar'+(on&&key===on?' on':''));
+  const tr=el('div',null,'track'),f=el('div',null,'fill');f.style.width=(100*n/max)+'%';if(color)f.style.background=color;tr.append(f);
+  row.append(el('span',name),tr,el('span',n+' · '+Math.round(100*n/total)+'%'));
+  box.append(row);
+ }
+ return box;
+}
+const byCount=o=>Object.entries(o||{}).sort((a,b)=>b[1]-a[1]);
+function renderDetail(t,map,side,mode,bucket,g,time){
+ $('stage').querySelectorAll('.marker,.area,.leader').forEach(x=>x.remove());
+ refreshAbilities(g);
+ const layer=$('layer').value,rounds=g?g.rounds:0,inB=b=>bucket==='all'||b===bucket;
+ $('detailTitle').textContent=(mode==='self'?'Self-scout breakdown: ':'Detailed breakdown: ')+t.name+' · '+cap(map)+' · '+(side==='attacker'?'Attack':'Defense');
+ $('detailSample').textContent='Synthetic data · '+rounds+' simulated rounds on this map and side · map shows '+time.toLowerCase()+'. Small samples are noisy.';
+ const charts=[],facts=[];let svg='',headline='',note='';
+ if(!g){headline='No rounds on this map and side in this demo.';}
+ else if(layer==='utility'){
+  const name=$('ability').value,ab=g.explorer.abilities[name],label=abilityLabel(name);
+  const pts=ab?ab.points.filter(p=>inB(p[4])):[];
+  const col=side==='attacker'?CAST_ATK:CAST_DEF;
+  if($('aim').checked!==false)svg+='<defs>'+arrowDef('aim-arrow',AIM,14)+'</defs>'+pts.map(p=>{
+   const x=p[0]*1000,y=p[1]*1000,x2=(p[0]+p[2]*0.055)*1000,y2=(p[1]+p[3]*0.055)*1000;
+   return '<line x1="'+x+'" y1="'+y+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+AIM+'" stroke-opacity="0.85" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#aim-arrow)"/>';
+  }).join('');
+  svg+=pts.map(p=>'<circle cx="'+p[0]*1000+'" cy="'+p[1]*1000+'" r="8" fill="'+col+'" fill-opacity="0.9" stroke="#090b0e" stroke-width="1.5" vector-effect="non-scaling-stroke"><title>'+esc(label+' cast · '+p[5]+' · '+(BL[p[4]]||p[4]))+'</title></circle>').join('');
+  if(ab){
+   headline=ab.casts+' '+label+' casts across '+rounds+' rounds · '+ab.per_round+'/round';
+   const top=byCount(ab.buckets)[0],tp=byCount(ab.players)[0];
+   if(top)facts.push('Most often used '+BL[top[0]]+': '+top[1]+' of '+ab.casts+' casts.');
+   if(tp)facts.push(tp[0]+' accounts for '+tp[1]+' of those casts.');
+   facts.push(bucket==='all'?pts.length+' casts shown on the map.':pts.length+' casts match the selected round time ('+time+').');
+   charts.push(bars('Timing breakdown',BUCKETS.map(b=>[cap(BL[b]),ab.buckets[b]||0,b]),ab.casts,bucket));
+   charts.push(bars('Player breakdown',byCount(ab.players).map(([p,n])=>[p,n]),ab.casts));
+  }else headline='No utility casts on this map and side.';
+  note='Dots are caster positions; yellow arrows show the aim direction at cast time, not where the ability landed.';
+ }else{
+  const o=g.explorer.operator,buys=o.buys||{rounds:0,players:{}};
+  const ls=o.lines.filter(l=>l[4]!=='buy'&&inB(l[4]));
+  svg='<defs>'+Object.entries(KILL_COLORS).map(([b,c])=>arrowDef('op-arrow-'+slug(b),c,ARROW)).join('')+'</defs>'+ls.map(l=>killLine(l,KILL_COLORS[l[4]]||OP_RED,'op-arrow-'+slug(l[4]),0.85,l[5]?4:2)).join('');
+  headline='Operator at barrier drop: '+buys.rounds+' of '+rounds+' rounds = '+Math.round(100*(rounds?buys.rounds/rounds:0))+'% · '+o.kills+' Operator kills ('+o.opening_kills+' opening)';
+  const top=byCount(o.buckets)[0];
+  if(top)facts.push('Most Operator kills came '+BL[top[0]]+': '+top[1]+' of '+o.kills+'.');
+  if(bucket==='buy')facts.push('No Operator kills can happen before barrier drop; see the barrier-drop holders below.');
+  else facts.push(bucket==='all'?ls.length+' Operator kills shown on the map.':ls.length+' Operator kills match the selected round time ('+time+').');
+  charts.push(bars('Barrier-drop holders by player',byCount(buys.players).map(([p,n])=>[p,n]),buys.rounds));
+  charts.push(bars('Kill timing breakdown',BUCKETS.filter(b=>b!=='buy').map(b=>[cap(BL[b]),o.buckets[b]||0,b,KILL_COLORS[b]]),o.kills,bucket));
+  charts.push(bars('Kills by player',byCount(o.players).map(([p,n])=>[p,n]),o.kills));
+  note='Backend model tracks Operator barrier-drop possession and kills (not non-kill holds or deaths).';
+ }
+ $('lines').innerHTML=svg;
+ $('detailHeadline').textContent=headline;
+ $('detailFacts').replaceChildren(...facts.map(f=>el('li',f)));
+ $('detailCharts').replaceChildren(...charts);
+ $('detailNote').textContent=note;
+ setLegend(layer,side);
+ $('mapNote').textContent='Official VALORANT minimap with callout labels, shown with Defender Side Spawn at the top. '+(layer==='utility'?'Dots mark where players cast the selected ability; hover a dot for the player and round time.':'Lines run from the Operator shooter (dot) to the victim (arrowhead); hover a line for callouts, player and round time.');
+}
+function setTab(next){
+ tab=next;const brief=tab==='brief';
+ $('tabBrief').setAttribute('aria-selected',String(brief));$('tabDetail').setAttribute('aria-selected',String(!brief));
+ $('tabBrief').tabIndex=brief?0:-1;$('tabDetail').tabIndex=brief?-1:0;
+ $('briefPanel').hidden=!brief;$('detailPanel').hidden=brief;$('detailControls').hidden=brief;
+ render();
 }
 function briefMarkdown(){
  const L=['# '+current.title,'',current.context,''];
@@ -157,8 +299,11 @@ function briefMarkdown(){
 }
 fill($('team'),teams.map((t,i)=>[String(i),t.name]));setMaps();
 $('team').onchange=()=>{setMaps();render();};
-for(const id of ['map','side','bucket','mode'])$(id).onchange=render;
-window.addEventListener('resize',()=>{if(current){const s=selected;layoutMarkers(current.cs,$('map').value);selected=-1;if(s>=0)select(s);}});
+for(const id of ['map','side','bucket','mode','ability','aim'])$(id).onchange=render;
+$('layer').onchange=()=>{if($('layer').value==='utility')$('aim').checked=true;render();};
+$('tabBrief').onclick=()=>setTab('brief');$('tabDetail').onclick=()=>setTab('detail');
+$('tabBrief').onkeydown=$('tabDetail').onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setTab(tab==='brief'?'detail':'brief');$(tab==='brief'?'tabBrief':'tabDetail').focus();}};
+window.addEventListener('resize',()=>{if(current&&tab==='brief'){const s=selected;layoutMarkers(current.cs,$('map').value);selected=-1;if(s>=0)select(s);}});
 $('download').onclick=()=>{
  if(!current)return;
  const url=URL.createObjectURL(new Blob([briefMarkdown()],{type:'text/markdown;charset=utf-8'}));
