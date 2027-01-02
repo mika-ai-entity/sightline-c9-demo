@@ -12,12 +12,21 @@
 header,main{max-width:1200px;margin:auto;padding:20px}header{padding-bottom:8px}h1{margin:0;font-size:30px}h2{font-size:21px;margin:0 0 12px}h3{font-size:17px;margin:0 0 8px}
 p{margin:6px 0}.muted{color:#aab4c2;font-size:14px}.controls{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4c2}select,button{background:#1a202a;color:#eef2f6;border:1px solid #394454;border-radius:6px;padding:9px 12px;font:inherit}
-button{cursor:pointer}.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}.stage{position:relative;align-self:start;background:#171c24;border-radius:10px;overflow:hidden;aspect-ratio:1}
-.stage img{width:100%;height:100%;object-fit:fill;display:block;opacity:.8}.marker{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#f6c45326;border:2px solid #f6c453;display:flex;align-items:center;justify-content:center;padding:0}
-.marker span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#f6c453;color:#111;font-weight:700}
-@media(max-width:760px){.tools #title{flex:1 1 100%!important;width:100%}} .cards{display:flex;flex-direction:column;gap:12px}.card{background:#171c24;border:1px solid #293240;border-radius:10px;padding:16px}.card h3{color:#f6c453}.action{margin-top:10px}
-.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}footer{max-width:1200px;margin:auto;padding:0 20px 24px}
-@media(max-width:760px){.layout{grid-template-columns:1fr}header,main{padding:14px}.controls label{flex:1 1 42%}}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:default}.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+.stage{position:relative;align-self:start;background:#0e1116;border-radius:10px;overflow:hidden;aspect-ratio:1}
+.stage img{width:100%;height:100%;object-fit:fill;display:block}
+.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.area{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#f6c4531f;border:2px solid #f6c453aa;pointer-events:none}
+.area.selected{border-color:#fff;background:#f6c45340;border-width:3px}
+.marker{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;border:2px solid #090b0e;background:#f6c453;color:#111;font-weight:700;display:grid;place-items:center;padding:0;z-index:2}
+.marker.selected{background:#fff;box-shadow:0 0 0 3px #f6c453,0 0 0 6px #fff8}
+.leader{position:absolute;height:2px;background:#f6c453cc;transform-origin:0 50%;pointer-events:none;z-index:1}
+.cards{display:flex;flex-direction:column;gap:12px}.card{background:#171c24;border:1px solid #293240;border-radius:10px;padding:16px;cursor:pointer}
+.card.selected{border-color:#f6c453;box-shadow:0 0 0 1px #f6c453}.card h3{color:#f6c453}.action{margin-top:10px}
+.limited{color:#ffb86b}.show{margin-top:10px;padding:6px 10px;font-size:14px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.tools .spacer{flex:1}
+footer{max-width:1200px;margin:auto;padding:0 20px 24px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}header,main{padding:14px}.controls label{flex:1 1 42%}.tools h2{flex:1 1 100%!important;width:100%}}
 </style>
 </head>
 <body>
@@ -31,61 +40,142 @@ button{cursor:pointer}.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:2
 <label>Scouting mode<select id="mode"><option value="opponent">Scout selected team</option><option value="self">Self-scout</option></select></label>
 </section>
 <div class="layout">
-<section><div class="stage" id="stage"><img id="image" alt="Map"></div><p class="muted">This chart places map callouts without drawing the actual map layout. Numbered areas match the coaching brief. Utility areas show where players cast abilities, not where the abilities landed.</p></section>
-<section><div class="tools"><h2 id="title" style="margin:0;flex:1" aria-live="polite"></h2><button id="download" type="button">Download brief</button></div><p id="context" class="muted"></p><div class="cards" id="cards" style="margin-top:12px"></div></section>
+<section><div class="stage" id="stage"><img id="image" alt="Map"><svg class="lines" id="lines" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+<p class="muted" id="mapNote">Official VALORANT minimap with callout labels, shown with Defender Side Spawn at the top. Numbered badges match the coaching brief; click a badge or a card to highlight it. Thin lines run from an Operator kill position to the victim. Utility areas show where players cast abilities, not where the abilities landed.</p>
+<p class="muted">Map images © Riot Games, via valorant-api.com. SightlineC9 is a non-commercial fan project and is not endorsed by Riot Games.</p></section>
+<section><div class="tools"><h2 id="title" style="margin:0;flex:1" aria-live="polite"></h2><button id="copy" type="button">Copy brief</button><button id="download" type="button">Download brief</button></div><p id="context" class="muted"></p><p id="status" class="muted" role="status" aria-live="polite"></p><div class="cards" id="cards" style="margin-top:12px"></div>
+<p class="muted" id="caveat">Operator findings include successful kills only: rounds where the Operator holder died or got no kill are not shown. Before barrier drop, the brief shows Operator possession at barrier drop instead, because no kills can happen before the barrier drops.</p>
+<details class="muted"><summary>What “Limited data” means</summary><p>A finding is marked “Limited data” when its cluster has fewer than 5 observations (fewer than 8 mapped Operator kills for Operator findings), or when the team played fewer than 20 rounds on this map and side. Limited findings are shown as leads only, without a suggested counter.</p></details></section>
 </div>
 </main>
 <footer class="muted">Synthetic demonstration data only. Demo Team Gamma has fewer simulated rounds to show how the brief handles limited data. Suggestions are descriptive examples, not predictions.</footer>
 <script src="data.js"></script>
 <script>
-const $=id=>document.getElementById(id), teams=window.SIGHTLINE_DATA.teams;
+const $=id=>document.getElementById(id), DATA=window.SIGHTLINE_DATA, teams=DATA.teams;
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-let current=null;
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let current=null, selected=-1;
 function fill(el,items){const old=el.value;el.replaceChildren(...items.map(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;return o;}));if(items.some(x=>x[0]===old))el.value=old;}
 function team(){return teams[Number($('team').value)];}
 function setMaps(){
- const t=team();
+ const t=team(),prev=$('map').value;
  const score=m=>Object.values(t.maps[m]).reduce((s,g)=>s+g.rounds,0);
  const maps=Object.keys(t.maps).sort((a,b)=>score(b)-score(a));
  $('map').replaceChildren();fill($('map'),maps.map(m=>[m,cap(m)]));
+ if(prev&&maps.includes(prev))$('map').value=prev;
  const self=!!t.selfScout;
  $('mode').querySelector('[value=self]').disabled=!self;
  if(!self)$('mode').value='opponent';
 }
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
+function select(i){
+ selected=selected===i?-1:i;
+ document.querySelectorAll('.card').forEach((c,k)=>{c.classList.toggle('selected',k===selected);c.setAttribute('aria-pressed',String(k===selected));});
+ document.querySelectorAll('.marker,.area').forEach(m=>m.classList.toggle('selected',Number(m.dataset.i)===selected));
+}
+// Place numbered badges so they stay inside the chart, do not cover each other and do not cover callout text.
+function layoutMarkers(cs,map){
+ const stage=$('stage'),S=stage.clientWidth||600;
+ stage.querySelectorAll('.marker,.area,.leader').forEach(x=>x.remove());
+ const labels=(DATA.maps[map].labels||[]).map(b=>({x0:b.x0*S,y0:b.y0*S,x1:b.x1*S,y1:b.y1*S}));
+ const R=Math.max(13,Math.min(17,S*0.026));
+ const hit=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;
+ const box=(x,y,r)=>({x0:x-r,y0:y-r,x1:x+r,y1:y+r});
+ const placed=[];
+ const pts=cs.map(c=>c.u==null?null:{x:c.u*S,y:c.v*S});
+ cs.forEach((c,i)=>{
+  if(!pts[i])return;
+  const a=el('div',null,'area');a.dataset.i=i;a.style.left=(c.u*100)+'%';a.style.top=(c.v*100)+'%';
+  const rad=Math.max(c.radius*S,R+4);a.style.width=(rad*2)+'px';a.style.height=(rad*2)+'px';stage.append(a);
+ });
+ cs.forEach((c,i)=>{
+  if(!pts[i])return;
+  const p=pts[i];let best=null;
+  const cands=[{x:p.x,y:p.y,d:0}];
+  for(const dist of [R*1.6,R*2.4,R*3.2,R*4.2,R*5.4,R*6.6,R*8,R*9.5])for(let k=0;k<24;k++){const an=k*Math.PI/12;{const an=k*Math.PI/8;cands.push({x:p.x+Math.cos(an)*dist,y:p.y+Math.sin(an)*dist,d:dist});}}
+  for(const q of cands){
+   if(q.x<R+2||q.y<R+2||q.x>S-R-2||q.y>S-R-2)continue;
+   const b=box(q.x,q.y,R+2);let score=q.d;
+   for(const l of labels)if(hit(b,l))score+=1000;
+   for(const o of placed)if(hit(b,box(o.x,o.y,R+4)))score+=5000;
+   for(const o of placed)if(hit(b,box(o.px,o.py,6)))score+=300;
+   pts.forEach((o,j)=>{if(o&&j!==i&&hit(b,box(o.x,o.y,6)))score+=300;});
+   if(!best||score<best.score)best={...q,score};
+   if(best.score===0)break;
+  }
+  if(!best)best={x:Math.min(S-R-2,Math.max(R+2,p.x)),y:Math.min(S-R-2,Math.max(R+2,p.y)),d:0,score:0};
+  placed.push({x:best.x,y:best.y,px:p.x,py:p.y});
+  if(Math.hypot(best.x-p.x,best.y-p.y)>R*0.8){
+   const ln=el('div',null,'leader');const len=Math.hypot(best.x-p.x,best.y-p.y);
+   ln.style.left=p.x+'px';ln.style.top=(p.y-1)+'px';ln.style.width=len+'px';ln.style.transform='rotate('+Math.atan2(best.y-p.y,best.x-p.x)+'rad)';
+   stage.append(ln);
+  }
+  const m=el('button',String(i+1),'marker');m.type='button';m.dataset.i=i;m.style.left=best.x+'px';m.style.top=best.y+'px';
+  m.style.width=(R*2)+'px';m.style.height=(R*2)+'px';
+  m.setAttribute('aria-label','Highlight finding '+(i+1)+': '+c.title+' '+c.location);
+  m.onclick=()=>select(i);stage.append(m);
+ });
+}
 function render(){
  const t=team(),map=$('map').value,side=$('side').value,mode=$('mode').value,bucket=$('bucket').value;
- const g=t.maps[map][side],cs=g?g.views[bucket+'|'+mode]:[];
+ const g=t.maps[map]&&t.maps[map][side],view=g?g.views[bucket+'|'+mode]:null,cs=view?view.cards:[];
  const title=(mode==='self'?'Self-scout: ':'Scouting brief: ')+t.name+' · '+cap(map)+' · '+(side==='attacker'?'Attack':'Defense');
  const time=$('bucket').selectedOptions[0].textContent;
  const context='Synthetic data · '+(g?g.rounds:0)+' simulated rounds · '+time;
- $('title').textContent=title;$('context').textContent=context;
- document.querySelectorAll('.marker').forEach(x=>x.remove());
- $('image').src='maps/'+map+'.svg';$('image').alt=cap(map)+' schematic callout chart';
+ $('title').textContent=title;$('context').textContent=context;$('status').textContent='';
+ selected=-1;
+ $('image').src='maps/'+map+'.png';$('image').alt=cap(map)+' minimap with callout labels';
+ const svg=$('lines');
+ svg.innerHTML=(view?view.lines:[]).map(l=>'<line x1="'+(l[0]*1000)+'" y1="'+(l[1]*1000)+'" x2="'+(l[2]*1000)+'" y2="'+(l[3]*1000)+'" stroke="#ff6b6b" stroke-opacity="0.75" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="'+(l[2]*1000)+'" cy="'+(l[3]*1000)+'" r="5" fill="#ff6b6b" fill-opacity="0.8"/>').join('');
  $('cards').replaceChildren();
  cs.forEach((c,i)=>{
-  const a=el('article',null,'card');a.append(el('h3',(i+1)+'. '+c.title+' · '+c.location),el('p',c.evidence));
-  if(c.details)a.append(el('p',c.details+'.','muted'));
-  if(c.limited)a.append(el('p','Limited data','muted'));
+  const a=el('article',null,'card');a.tabIndex=0;a.setAttribute('role','button');a.setAttribute('aria-pressed','false');
+  a.append(el('h3',(i+1)+'. '+c.title+' · '+c.location),el('p',c.evidence));
+  if(c.details)a.append(el('p',/[.!?]$/.test(c.details)?c.details:c.details+'.','muted'));
+  if(c.limited)a.append(el('p',c.limitedReason||'Limited data','muted limited'));
   a.append(el('p',(mode==='self'?'Practice: ':'Consider: ')+c.action,'action'));
+  if(c.u!=null){const b=el('button','Show on map','show');b.type='button';b.onclick=e=>{e.stopPropagation();if(selected!==i)select(i);$('stage').scrollIntoView({behavior:'smooth',block:'nearest'});};a.append(b);}
+  a.onclick=()=>{if(selected!==i)select(i);};
+  a.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(selected!==i)select(i);}};
   $('cards').append(a);
-  const m=el('div',null,'marker');m.style.left=(c.u*100)+'%';m.style.top=(c.v*100)+'%';m.style.width=(c.radius*200)+'%';m.style.height=(c.radius*200)+'%';
-  m.append(el('span',String(i+1)));$('stage').append(m);
  });
+ layoutMarkers(cs,map);
  if(!cs.length)$('cards').append(el('p','No repeated findings are available for these filters in this demo. Try all moments, another side, or another map.','muted'));
- $('download').disabled=!cs.length;
- current={title,context,cs,mode};
+ $('download').disabled=!cs.length;$('copy').disabled=!cs.length;
+ current={title,context,cs,mode,file:'sightline-'+slug(t.name.replace(/^Demo Team /,''))+'-'+map+'-'+(side==='attacker'?'attack':'defense')+'-'+slug(bucket==='all'?'all-moments':time)+(mode==='self'?'-self-scout':'')+'.md'};
+}
+function briefMarkdown(){
+ const L=['# '+current.title,'',current.context,''];
+ current.cs.forEach((c,i)=>{
+  L.push('## '+(i+1)+'. '+c.title+' · '+c.location,'',c.evidence);
+  if(c.details)L.push('',/[.!?]$/.test(c.details)?c.details:c.details+'.');
+  if(c.limited)L.push('',c.limitedReason||'Limited data');
+  L.push('',(current.mode==='self'?'**Practice:** ':'**Consider:** ')+c.action,'');
+ });
+ L.push('---','','Synthetic demonstration data only. Utility areas are casting positions. Operator findings include successful kills only.');
+ return L.join('\n')+'\n';
 }
 fill($('team'),teams.map((t,i)=>[String(i),t.name]));setMaps();
 $('team').onchange=()=>{setMaps();render();};
 for(const id of ['map','side','bucket','mode'])$(id).onchange=render;
+window.addEventListener('resize',()=>{if(current){const s=selected;layoutMarkers(current.cs,$('map').value);selected=-1;if(s>=0)select(s);}});
 $('download').onclick=()=>{
  if(!current)return;
- const lines=[current.title,current.context,''];
- current.cs.forEach((c,i)=>lines.push((i+1)+'. '+c.title+' · '+c.location,c.evidence,c.details,(current.mode==='self'?'Practice: ':'Consider: ')+c.action,''));
- lines.push('Synthetic demonstration data only. Utility areas are casting positions. Operator findings include successful kills only.');
- const url=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'}));
- const a=document.createElement('a');a.href=url;a.download='sightline-brief.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const url=URL.createObjectURL(new Blob([briefMarkdown()],{type:'text/markdown;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download=current.file;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $('status').textContent='Brief downloaded as '+current.file;
+};
+$('copy').onclick=async()=>{
+ if(!current)return;
+ const text=briefMarkdown();
+ try{await navigator.clipboard.writeText(text);$('status').textContent='Brief copied as Markdown.';}
+ catch(err){
+  const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+  let ok=false;try{ok=document.execCommand('copy');}catch(e){}
+  ta.remove();
+  if(ok)$('status').textContent='Brief copied as Markdown.';
+  else{const m=document.createElement('textarea');m.value=text;m.readOnly=true;m.rows=10;m.style.width='100%';m.setAttribute('aria-label','Coaching brief text');$('status').replaceChildren(document.createTextNode('Select and copy the text below.'),m);m.focus();m.select();}
+ }
 };
 render();
 </script>
