@@ -15,8 +15,8 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#aab4c2}se
 button{cursor:pointer}button:disabled{opacity:.5;cursor:default}.layout{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
 .stage{position:relative;align-self:start;background:#0e1116;border-radius:10px;overflow:hidden;aspect-ratio:1}
 .stage img{width:100%;height:100%;object-fit:fill;display:block}
-.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.area{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#f6c45312;border:2px solid #f6c453aa;pointer-events:none}
+.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.area{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#f6c45312;border:2px solid #f6c453aa;pointer-events:none;z-index:0}
 .area.selected{border-color:#fff;background:#f6c45340;border-width:3px}
 .marker{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;border:2px solid #090b0e;background:#f6c453;color:#111;font-weight:700;display:grid;place-items:center;padding:0;z-index:2}
 .marker.selected{background:#fff;box-shadow:0 0 0 3px #f6c453,0 0 0 6px #fff8}
@@ -113,25 +113,49 @@ function estimateLength(map,p){
 const BRIEF_NOTE=$('mapNote').textContent;
 let current=null, selected=-1, tab='brief';
 // Arrowhead marker; the point 3/10 along the head sits on the line end, so lines are shortened by 0.7 of the head length.
-function arrowDef(id,color,size){return '<marker id="'+id+'" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="'+size+'" markerHeight="'+size+'" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="'+color+'"/></marker>';}
+// Arrowheads carry a dark outline so they stay distinct on the grey minimap. The outline is part of the marker, so it scales with the head.
+function arrowDef(id,color,size){return '<marker id="'+id+'" viewBox="-2 -2 14 14" refX="3" refY="5" markerWidth="'+(size*1.4)+'" markerHeight="'+(size*1.4)+'" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L10,5L0,10z" fill="'+color+'" stroke="#0b0d11" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/></marker>';}
+// Lines that start and end in nearly the same places are drawn on top of each other. Spread each such group sideways, a few pixels apart, so every line and arrowhead can be seen.
+function spreadOffsets(segs,gap){
+ const n=segs.length,parent=segs.map((_,i)=>i);
+ const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+ const near=(a,b,c,d)=>Math.hypot(a-c,b-d)<=34;
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+  const a=segs[i],b=segs[j];
+  if((near(a[0],a[1],b[0],b[1])&&near(a[2],a[3],b[2],b[3]))||(near(a[0],a[1],b[2],b[3])&&near(a[2],a[3],b[0],b[1])))parent[find(i)]=find(j);
+ }
+ const groups={};for(let i=0;i<n;i++){const r=find(i);(groups[r]=groups[r]||[]).push(i);}
+ const out=segs.map(()=>[0,0]);
+ for(const g of Object.values(groups)){
+  if(g.length<2)continue;
+  const a=segs[g[0]],len=Math.hypot(a[2]-a[0],a[3]-a[1])||1,nx=-(a[3]-a[1])/len,ny=(a[2]-a[0])/len;
+  const step=Math.min(gap,150/(g.length-1));
+  g.forEach((idx,k)=>{const o=(k-(g.length-1)/2)*step;out[idx]=[nx*o,ny*o];});
+ }
+ return out;
+}
 // Operator kill line l=[u1,v1,u2,v2,bucket,opening,player,shooterCallout,victimCallout]: dot at the shooter, arrowhead at the victim.
-function killLine(l,color,arrowId,opacity,width){
- const x1=l[0]*1000,y1=l[1]*1000,x2=l[2]*1000,y2=l[3]*1000,len=Math.hypot(x2-x1,y2-y1)||1;
+// off=[dx,dy] is the sideways spread for overlapping lines, in SVG units.
+function killLine(l,color,arrowId,opacity,width,off){
+ const dx0=off?off[0]:0,dy0=off?off[1]:0;
+ const x1=l[0]*1000+dx0,y1=l[1]*1000+dy0,x2=l[2]*1000+dx0,y2=l[3]*1000+dy0,len=Math.hypot(x2-x1,y2-y1)||1;
  const sh=Math.min(ARROW*0.7,len*0.5),ex=x2-(x2-x1)/len*sh,ey=y2-(y2-y1)/len*sh;
  const tip='Operator kill: '+(l[7]||'Unknown')+' → '+(l[8]||'Unknown')+' · '+(l[6]||'Unknown player')+' · '+(BL[l[4]]||l[4])+(l[5]?' · opening kill':'');
- const ln=' x1="'+x1+'" y1="'+y1+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" vector-effect="non-scaling-stroke"';
- return '<g opacity="'+opacity+'"><title>'+esc(tip)+'</title><line'+ln+' stroke="transparent" stroke-width="12"/><line'+ln+' stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" marker-end="url(#'+arrowId+')"/><circle cx="'+x1+'" cy="'+y1+'" r="7" fill="'+color+'"/></g>';
+ const ln=' x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" vector-effect="non-scaling-stroke"';
+ return '<g opacity="'+opacity+'"><title>'+esc(tip)+'</title><line'+ln+' stroke="transparent" stroke-width="14"/><line'+ln+' stroke="#0b0d11" stroke-opacity="0.9" stroke-width="'+(width+3)+'" stroke-linecap="round"/><line'+ln+' stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" marker-end="url(#'+arrowId+')"/><circle cx="'+x1.toFixed(1)+'" cy="'+y1.toFixed(1)+'" r="8" fill="'+color+'" stroke="#0b0d11" stroke-width="2" vector-effect="non-scaling-stroke"/></g>';
 }
 // Opacity and width of a brief kill line given the current selection.
 function lineState(l){
  const c=selected>=0&&current?current.cs[selected]:null;
- if(!c)return [0.78,3];
- if(c.kind==='operator'){const mine=(c.u!=null&&Math.hypot(l[0]-c.u,l[1]-c.v)<=c.radius)||l[7]===c.location;return mine?[0.95,3.5]:[0.14,1.5];}
- return [0.14,1.5];
+ if(!c)return [0.9,4];
+ if(c.kind==='operator'){const mine=(c.u!=null&&Math.hypot(l[0]-c.u,l[1]-c.v)<=c.radius)||l[7]===c.location;return mine?[1,5]:[0.3,2.5];}
+ return [0.3,2.5];
 }
 function drawBriefLines(){
- const ls=(current?current.lines:[]).map(l=>[l,lineState(l)]).sort((a,b)=>a[1][0]-b[1][0]);
- $('lines').innerHTML='<defs>'+arrowDef('op-arrow',OP_RED,ARROW)+'</defs>'+ls.map(([l,[o,w]])=>killLine(l,OP_RED,'op-arrow',o,w)).join('');
+ const raw=(current?current.lines:[]);
+ const offs=spreadOffsets(raw.map(l=>[l[0]*1000,l[1]*1000,l[2]*1000,l[3]*1000]),24);
+ const ls=raw.map((l,i)=>[l,lineState(l),offs[i]]).sort((a,b)=>a[1][0]-b[1][0]);
+ $('lines').innerHTML='<defs>'+arrowDef('op-arrow',OP_RED,ARROW)+'</defs>'+ls.map(([l,[o,w],off])=>killLine(l,OP_RED,'op-arrow',o,w,off)).join('');
 }
 function setLegend(kind,side,holders){
  const kill=c=>'<svg width="42" height="12" viewBox="0 0 42 12" aria-hidden="true"><circle cx="4" cy="6" r="3.5" fill="'+c+'"/><line x1="4" y1="6" x2="32" y2="6" stroke="'+c+'" stroke-width="2.5"/><path d="M30,1L40,6L30,11z" fill="'+c+'"/></svg>';
@@ -287,11 +311,19 @@ function renderDetail(t,map,side,mode,bucket,g,time){
   const pts=ab?ab.points.filter(p=>inB(p[4])):[];
   const col=side==='attacker'?CAST_ATK:CAST_DEF;
   const estim=ESTIMATE.has(name);
- if($('aim').checked!==false)svg+='<defs>'+arrowDef('aim-arrow',AIM,14)+'</defs>'+pts.map(p=>{
-   const L=estim?estimateLength(map,p):0.055;
-   const x=p[0]*1000,y=p[1]*1000,x2=(p[0]+p[2]*L)*1000,y2=(p[1]+p[3]*L)*1000;
-   return '<line x1="'+x+'" y1="'+y+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+AIM+'" stroke-opacity="0.85" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke" marker-end="url(#aim-arrow)"'+(estim?' stroke-dasharray="6 5"':'')+'/>';
-  }).join('');
+ if($('aim').checked!==false){
+   const rays=pts.map(p=>{
+    const L=estim?estimateLength(map,p):0.055;
+    return [p[0]*1000,p[1]*1000,(p[0]+p[2]*L)*1000,(p[1]+p[3]*L)*1000];
+   });
+   const aoff=spreadOffsets(rays,16);
+   svg+='<defs>'+arrowDef('aim-arrow',AIM,15)+'</defs>'+rays.map((q,i)=>{
+    const x1=q[0]+aoff[i][0],y1=q[1]+aoff[i][1],x2=q[2]+aoff[i][0],y2=q[3]+aoff[i][1],len=Math.hypot(x2-x1,y2-y1)||1;
+    const sh=Math.min(15*0.7,len*0.45),ex=x2-(x2-x1)/len*sh,ey=y2-(y2-y1)/len*sh;
+    const ln=' x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" vector-effect="non-scaling-stroke"';
+    return '<line'+ln+' stroke="#0b0d11" stroke-opacity="0.85" stroke-width="5.5" stroke-linecap="butt"'+(estim?' stroke-dasharray="9 7"':'')+'/><line'+ln+' stroke="'+AIM+'" stroke-opacity="1" stroke-width="3" stroke-linecap="butt" marker-end="url(#aim-arrow)"'+(estim?' stroke-dasharray="9 7"':'')+'/>';
+   }).join('');
+  }
   svg+=pts.map(p=>'<circle cx="'+p[0]*1000+'" cy="'+p[1]*1000+'" r="8" fill="'+col+'" fill-opacity="0.9" stroke="#090b0e" stroke-width="1.5" vector-effect="non-scaling-stroke"><title>'+esc(label+' cast · '+p[5]+' · '+(BL[p[4]]||p[4]))+'</title></circle>').join('');
   if(ab){
    headline=ab.casts+' '+label+' casts across '+rounds+' rounds · '+ab.per_round+'/round';
@@ -316,7 +348,8 @@ function renderDetail(t,map,side,mode,bucket,g,time){
    if(!pos.length)facts.push('No barrier-drop Operator positions are recorded for this map and side.');
    else facts.push(pos.length+' barrier-drop Operator positions shown on the map, coloured by holder.');
   }else{
-   svg='<defs>'+Object.entries(KILL_COLORS).map(([b,c])=>arrowDef('op-arrow-'+slug(b),c,ARROW)).join('')+'</defs>'+ls.map(l=>killLine(l,KILL_COLORS[l[4]]||OP_RED,'op-arrow-'+slug(l[4]),0.85,l[5]?4:2)).join('');
+   const koff=spreadOffsets(ls.map(l=>[l[0]*1000,l[1]*1000,l[2]*1000,l[3]*1000]),24);
+   svg='<defs>'+Object.entries(KILL_COLORS).map(([b,c])=>arrowDef('op-arrow-'+slug(b),c,ARROW)).join('')+'</defs>'+ls.map((l,i)=>killLine(l,KILL_COLORS[l[4]]||OP_RED,'op-arrow-'+slug(l[4]),0.95,l[5]?5.5:4,koff[i])).join('');
   }
   headline='Operator at barrier drop: '+buys.rounds+' of '+rounds+' rounds = '+Math.round(100*(rounds?buys.rounds/rounds:0))+'% · '+o.kills+' Operator kills ('+o.opening_kills+' opening)';
   const top=byCount(o.buckets)[0];
